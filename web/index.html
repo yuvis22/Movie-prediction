@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Movie Recommendation System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎬 Movie Recommendation System</h1>
+            <p>Get personalized movie recommendations using AI/ML algorithms</p>
+        </header>
+
+        <div class="main-content">
+            <div class="input-section">
+                <h2>Get Recommendations</h2>
+                <div class="form-group">
+                    <label for="userId">User ID:</label>
+                    <input type="number" id="userId" placeholder="Enter user ID (1-610)" min="1" max="610" value="1">
+                </div>
+                <div class="form-group">
+                    <label for="numRecs">Number of Recommendations:</label>
+                    <input type="number" id="numRecs" value="10" min="1" max="50">
+                </div>
+                <div class="button-group">
+                    <button onclick="getRecommendations('user-based')">User-Based CF</button>
+                    <button onclick="getRecommendations('item-based')">Item-Based CF</button>
+                    <button onclick="getRecommendations('content-based')">Content-Based</button>
+                    <button onclick="getRecommendations('hybrid')">Hybrid</button>
+                </div>
+            </div>
+
+            <div class="results-section">
+                <h2>Recommendations</h2>
+                <div id="loading" class="loading" style="display: none;">
+                    <p>Loading recommendations...</p>
+                </div>
+                <div id="results"></div>
+            </div>
+        </div>
+
+        <div class="info-section">
+            <h3>About the Algorithms</h3>
+            <div class="algorithm-info">
+                <div class="info-card">
+                    <h4>User-Based CF</h4>
+                    <p>Finds users similar to you and recommends movies they liked</p>
+                </div>
+                <div class="info-card">
+                    <h4>Item-Based CF</h4>
+                    <p>Finds movies similar to ones you've rated highly</p>
+                </div>
+                <div class="info-card">
+                    <h4>Content-Based</h4>
+                    <p>Recommends movies based on genres and features</p>
+                </div>
+                <div class="info-card">
+                    <h4>Hybrid</h4>
+                    <p>Combines multiple methods for better accuracy</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000';
+
+        async function getRecommendations(method) {
+            const userId = document.getElementById('userId').value;
+            const numRecs = document.getElementById('numRecs').value;
+            const resultsDiv = document.getElementById('results');
+            const loadingDiv = document.getElementById('loading');
+
+            if (!userId) {
+                alert('Please enter a user ID');
+                return;
+            }
+
+            loadingDiv.style.display = 'block';
+            resultsDiv.innerHTML = '';
+
+            try {
+                const endpoint = method === 'hybrid' 
+                    ? `${API_BASE}/recommend/hybrid?cf_weight=0.6&cb_weight=0.4&method=user`
+                    : `${API_BASE}/recommend/${method}`;
+
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        user_id: parseInt(userId),
+                        n_recommendations: parseInt(numRecs)
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const recommendations = await response.json();
+                displayResults(recommendations, method);
+            } catch (error) {
+                resultsDiv.innerHTML = `<div class="error">Error: ${error.message}<br>Make sure the API server is running on port 8000</div>`;
+            } finally {
+                loadingDiv.style.display = 'none';
+            }
+        }
+
+        function displayResults(recommendations, method) {
+            const resultsDiv = document.getElementById('results');
+
+            if (recommendations.length === 0) {
+                resultsDiv.innerHTML = '<div class="no-results">No recommendations found. Try a different user ID.</div>';
+                return;
+            }
+
+            let html = `<div class="method-badge">${method.toUpperCase()}</div>`;
+            html += '<div class="recommendations-grid">';
+
+            recommendations.forEach((rec, index) => {
+                html += `
+                    <div class="movie-card">
+                        <div class="movie-rank">#${index + 1}</div>
+                        <div class="movie-title">${rec.title}</div>
+                        <div class="movie-genres">${rec.genres}</div>
+                        <div class="movie-score">Score: ${rec.score.toFixed(4)}</div>
+                    </div>
+                `;
+            });
+
+            html += '</div>';
+            resultsDiv.innerHTML = html;
+        }
+
+        // Load popular movies on page load
+        window.addEventListener('load', async () => {
+            try {
+                const response = await fetch(`${API_BASE}/popular?top_n=5`);
+                if (response.ok) {
+                    const popular = await response.json();
+                    console.log('Popular movies:', popular);
+                }
+            } catch (error) {
+                console.log('Could not load popular movies:', error);
+            }
+        });
+    </script>
+</body>
+</html>
+
